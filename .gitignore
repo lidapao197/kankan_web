@@ -1,0 +1,15 @@
+# 运行时产物，不进版本库
+node_modules/
+data/
+log/
+*.log
+.playwright-mcp/
+# 浏览器自动化测试产物：截图统一放 .playwright-cli/
+.playwright-cli/
+.screenshots/
+
+# 环境变量：含真实密钥，绝不入库；只提交模板
+.env
+.env.local
+.env.*.local
+!.env.example

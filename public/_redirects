@@ -1,0 +1,3 @@
+# SPA 兜底：页面深链（/movie/123 等）与旧 .html 地址刷新时回退到入口
+# /api/* 由 Pages Functions 优先处理，不受此规则影响
+/*    /index.html   200

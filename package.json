@@ -1,0 +1,17 @@
+{
+  "name": "kankan-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "kankan 影视导航 · TMDB 数据源",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "undici": "^7.13.0"
+  }
+}

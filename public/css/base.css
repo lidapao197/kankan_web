@@ -1,0 +1,77 @@
+/* kankan · 设计变量（白色主题） */
+:root {
+  /* ===== 颜色 ===== */
+  --bg: #FFFFFF;          /* 页面底色：纯白 */
+  --bg-deep: #0B0B0D;     /* 海报衬底：图片留边时用深色，避免白边上浮 */
+  --surface: #FFFFFF;
+  --surface-2: #F6F6F7;
+  --ink: #14141A;
+  --ink-soft: #33333C;
+  --muted: #6B6B75;
+  --line: #E6E6EA;
+  --line-soft: #F0F0F3;
+  --primary: #C42B22;
+  --primary-dark: #A3221B;
+  --primary-ink: #FFFFFF;
+  --accent: #8A6D2F;
+  --accent-soft: rgba(138, 109, 47, .10);
+  --gold: #8A6D2F;
+  --danger: #C42B22;
+
+  /* 不使用渐变 */
+  --glow-1: none;
+  --glow-2: none;
+  --glow-3: none;
+
+  /* 毛玻璃（仅保留给海报模糊衬边） */
+  --glass-bg: rgba(255, 255, 255, .7);
+  --glass-bg-strong: rgba(255, 255, 255, .9);
+  --glass-border: rgba(20, 20, 26, .08);
+  --glass-blur: 20px;
+
+  /* ===== 字体 ===== */
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* ===== 字号（8 档） ===== */
+  --fs-3xs: 12px;
+  --fs-2xs: 12px;
+  --fs-xs: 13px;
+  --fs-sm: 14px;
+  --fs-md: 16px;
+  --fs-lg: 20px;
+  --fs-xl: 26px;
+  --fs-2xl: 36px;
+  --fs-display: clamp(30px, 2.6vw, 42px);
+
+  /* ===== 间距 ===== */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --sp-9: 88px;
+
+  /* ===== 形状 ===== */
+  --radius: 14px;
+  --radius-sm: 8px;
+  --radius-full: 999px;
+  --shadow: 0 10px 30px rgba(20, 20, 26, .10);
+  --shadow-sm: 0 4px 14px rgba(20, 20, 26, .07);
+
+  /* ===== 版心（正文最大 1300px；顶栏略宽） ===== */
+  --container: 1300px;
+  --container-wide: 1440px;   /* 悬浮顶栏用的更宽版心 */
+  --gutter: clamp(16px, 2.4vw, 40px);
+
+  /* ===== 动效 ===== */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}
