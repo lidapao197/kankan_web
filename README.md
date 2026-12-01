@@ -20,7 +20,7 @@ npm start                   # 等价于 node server.js，或双击 start.bat
 - **Workers（新版面板 Connect to Git 的默认流程）**：`wrangler.jsonc` 已配好静态目录（`public/`）与路由，`worker.js` 把 `/api/*` 接到 `functions/` 的处理函数；Build command 留空，Deploy command 用 `npx wrangler deploy`
 - **Pages**：构建输出目录填 `public`，`functions/` 目录会被自动识别
 
-两种方式都需要在环境变量里加 `TMDB_API_KEY`（Secret）。SPA 深链由 `_redirects` + `not_found_handling` 兜底，重写目标只能写 `/`（写 `/index.html` 会被 Workers 校验判定为无限循环）。
+两种方式都需要在环境变量里加 `TMDB_API_KEY`（Secret）。SPA 深链回退**不要**用 `_redirects` 兜底：Workers 里 `/* → /` 会把 css/js 等静态资源一起重写成首页（页面丢样式），深链交给 `wrangler.jsonc` 的 `not_found_handling: single-page-application` 即可。若改用经典 Pages 流程，才需要自行添加 `/* /index.html 200`（Pages 对静态资源有优先匹配，不受此影响）。
 
 CF 版与本地版的差异：无磁盘，详情/海报本地缓存与日志文件不可用（改用内存缓存和 CF 日志）；`/api/settings` 仅保存在当前 isolate，回收后恢复默认；`start.bat`、`server.js` 仅供本地使用。
 
@@ -86,7 +86,6 @@ lib/
   log.js            按天日志
 public/
   index.html        唯一入口
-  _redirects        SPA 深链回退（CF Pages 用）
   css/base.css      设计变量与基类
   css/style.css     业务样式
   js/api.js         请求封装、DOM 工具、收藏
