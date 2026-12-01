@@ -1,0 +1,14 @@
+{
+  // Cloudflare Workers 部署配置：静态资源来自 public/，/api/* 由 worker.js 处理
+  "name": "kankan-web",
+  "main": "worker.js",
+  "compatibility_date": "2025-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // 深链（/movie/123 等）没有对应文件时回退到入口页
+    "not_found_handling": "single-page-application",
+    // 所有请求先过 Worker：/api/* 走接口，其余交回静态资源服务
+    "run_worker_first": true
+  }
+}

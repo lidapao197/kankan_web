@@ -13,14 +13,16 @@ npm start                   # 等价于 node server.js，或双击 start.bat
 
 端口写死在 `server.js` 顶部（当前 9004），启动后访问 **http://127.0.0.1:9004**。
 
-## Cloudflare Pages 部署（可选）
+## Cloudflare 部署
 
-1. 仓库推到 GitHub，CF 面板 Workers & Pages → Pages → Connect to Git 选仓库
-2. 构建配置：Framework 选 None，Build command 留空，输出目录填 `public`（`functions/` 目录会被自动识别）
-3. 环境变量加 `TMDB_API_KEY`（Secret），不需要 `PORT`
-4. 部署后访问分配的域名即可；`functions/api/[[path]].js` 接管 `/api/*`，`public/_redirects` 负责 SPA 深链回退
+仓库内置两种接入方式，任选其一：
 
-CF 版与本地版的差异：无磁盘，详情/海报本地缓存与日志文件不可用（改用内存缓存和 CF 日志）；`/api/settings` 仅保存在当前 isolate，回收后恢复默认；`start.bat`、`server.js` 仅供本地使用，不影响 CF 部署。
+- **Workers（新版面板 Connect to Git 的默认流程）**：`wrangler.jsonc` 已配好静态目录（`public/`）与路由，`worker.js` 把 `/api/*` 接到 `functions/` 的处理函数；Build command 留空，Deploy command 用 `npx wrangler deploy`
+- **Pages**：构建输出目录填 `public`，`functions/` 目录会被自动识别
+
+两种方式都需要在环境变量里加 `TMDB_API_KEY`（Secret）。SPA 深链由 `_redirects` + `not_found_handling` 兜底，重写目标只能写 `/`（写 `/index.html` 会被 Workers 校验判定为无限循环）。
+
+CF 版与本地版的差异：无磁盘，详情/海报本地缓存与日志文件不可用（改用内存缓存和 CF 日志）；`/api/settings` 仅保存在当前 isolate，回收后恢复默认；`start.bat`、`server.js` 仅供本地使用。
 
 ## 页面
 
@@ -67,6 +69,8 @@ CF 版与本地版的差异：无磁盘，详情/海报本地缓存与日志文�
 ```
 server.js           入口：静态服务 + 图片代理 + listen
 start.bat           GBK 编码启动脚本
+worker.js           Cloudflare Workers 入口（Pages 部署不需要）
+wrangler.jsonc      Workers 部署配置（静态目录 / SPA 回退）
 functions/
   api/[[path]].js   Cloudflare Pages Functions：接管 /api/*（无 Node 依赖）
 lib/
