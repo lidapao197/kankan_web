@@ -4,14 +4,14 @@
 
 ## 启动
 
+首次使用把 TMDB 密钥写入 `data/tmdbkey.txt`（一行纯文本，`data/` 不入库），然后：
+
 ```bash
-cp .env.example .env        # Windows: copy .env.example .env
-# 编辑 .env，填入 TMDB_API_KEY
 npm install
-npm start                   # 或双击 start.bat
+npm start                   # 等价于 node server.js，或双击 start.bat
 ```
 
-启动后访问 **http://127.0.0.1:9000**（端口在 `.env` 的 `PORT` 中配置）。`npm start` 会通过 `--env-file-if-exists=.env` 加载环境变量；直接 `node server.js` 不会读 `.env`，接口会报 `1003 缺少 TMDB 密钥`。
+端口写死在 `server.js` 顶部（当前 9004），启动后访问 **http://127.0.0.1:9004**。
 
 ## Cloudflare Pages 部署（可选）
 
@@ -59,7 +59,7 @@ CF 版与本地版的差异：无磁盘，详情/海报本地缓存与日志文�
 - 自动探测系统代理（`HTTPS_PROXY` 环境变量优先，Windows 读注册表），需要代理的网络里也能访问 TMDB。
 - 剧照接口不传 `language`，否则中文条目基本查不到；未上映影片评分为空属正常。
 - 开发期策略：HTML `no-cache`，css/js `max-age=0` 强制校验，改完刷新即生效。
-- `.env`、`data/`、`log/` 均不入库。
+- `data/`、`log/` 均不入库（TMDB 密钥在 `data/tmdbkey.txt`）。
 - 本产品使用 TMDB API，但未经 TMDB 认可或认证。
 
 ## 目录
@@ -70,7 +70,7 @@ start.bat           GBK 编码启动脚本
 functions/
   api/[[path]].js   Cloudflare Pages Functions：接管 /api/*（无 Node 依赖）
 lib/
-  config.js         环境变量与配置
+  config.js         全局配置（读取 data/tmdbkey.txt）
   api.js            路由
   tmdb.js           TMDB 数据层与字段规范化
   pan.js            网盘搜索

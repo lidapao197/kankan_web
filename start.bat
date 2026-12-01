@@ -35,7 +35,7 @@ if not exist "node_modules\express" (
 echo.
 echo   正在启动服务...
 echo.
-node --env-file-if-exists=.env server.js
+node server.js
 
 echo.
 echo   [提示] 服务已退出，若为异常退出请查看上方信息

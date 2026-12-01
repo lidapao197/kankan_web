@@ -7,7 +7,8 @@ const api = require('./lib/api');
 const { fetchBuffer } = require('./lib/http');
 const log = require('./lib/log');
 
-const PORT = config.port;
+// 服务端口：写死在这里，需要换端口改这一行
+const PORT = 9004;
 
 const app = express();
 app.disable('x-powered-by');
@@ -87,13 +88,14 @@ app.use((err, req, res, next) => {
 start(0);
 
 function start(retry) {
-  const server = app.listen(PORT, '127.0.0.1');
+  // 监听所有网卡：局域网/公网可通过服务器 IP 访问（防火墙需放行该端口）
+  const server = app.listen(PORT, '0.0.0.0');
 
   server.on('listening', () => {
     log.info(`服务已启动 http://127.0.0.1:${PORT}`);
     log.info('按 Ctrl+C 可停止服务');
     if (!config.tmdb.apiKey) {
-      log.warn('未配置 TMDB 密钥（环境变量 TMDB_API_KEY），接口将返回 1003');
+      log.warn('未找到 TMDB 密钥（data/tmdbkey.txt），接口将返回 1003');
     }
     log.silenceConsole(); // 启动信息打印完后不再刷控制台，日志仍写入 log/ 文件
   });
@@ -107,7 +109,7 @@ function start(retry) {
       const message = [
         '',
         `  [错误] 端口 ${PORT} 已被占用，服务无法启动`,
-        '         先关掉占用该端口的程序，或改 .env 里的 PORT',
+        '         先关掉占用该端口的程序，或改 server.js 里的 PORT',
         '         Windows 查看占用：netstat -ano | findstr :' + PORT,
         '',
       ].join('\n');

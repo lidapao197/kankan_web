@@ -5,7 +5,7 @@
   "description": "kankan 影视导航 · TMDB 数据源",
   "main": "server.js",
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.js"
+    "start": "node server.js"
   },
   "engines": {
     "node": ">=22"
