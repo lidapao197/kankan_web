@@ -2,7 +2,7 @@
 
 /**
  * 详情视图：/movie/:id 与 /tv/:id
- * 大海报模糊背景 + 左下角片名/简介；下方信息小卡片、导演主演、剧照。
+ * 大海报铺满屏幕：左下角片名/简介/信息卡片，右下角导演、主演头像两行。
  */
 
 (function () {
@@ -14,84 +14,193 @@
     const id = Number(ctx.route.params.id) || 0;
 
     root.innerHTML = `
+      <div class="dhero-loading" id="detailLoading" role="status" aria-live="polite">
+        <span class="dhero-loading__spinner"></span>
+        <span class="dhero-loading__text">加载中</span>
+      </div>
       <main>
         <div id="detailState" class="container" hidden></div>
 
-        <!-- 大海报：模糊背景铺满，片名与简介固定在左下角，收藏按钮在右下角 -->
+        <!-- 大海报：通栏铺满屏幕，主图按原尺寸展示、铺不满处用同图模糊填充 -->
         <section class="dhero" id="detailHero">
-          <div class="dhero__blur ph" id="detailBlur"></div>
+          <div class="dhero__bg ph" id="detailBg"></div>
           <img class="dhero__img" id="detailImg" alt="" hidden>
           <div class="dhero__shade"></div>
-          <div class="dhero__info">
-            <h1 class="dhero__title" id="detailTitle">加载中…</h1>
-            <p class="dhero__intro" id="detailIntro"></p>
-          </div>
-          <div class="dhero__actions">
-            <button class="fav-btn" id="favBtn" type="button" aria-pressed="false" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
-              <span>收藏</span>
-            </button>
-          </div>
-        </section>
-
-        <!-- 信息小卡片 -->
-        <section class="container detail-facts">
-          <div class="fact-cards">
-            <div class="fcard"><span class="fcard__label">评分</span><strong id="factScore">—</strong></div>
-            <div class="fcard"><span class="fcard__label">年份</span><strong id="factYear">—</strong></div>
-            <div class="fcard"><span class="fcard__label">类型</span><strong id="factGenre">—</strong></div>
-            <div class="fcard"><span class="fcard__label">地区</span><strong id="factRegion">—</strong></div>
-            <div class="fcard"><span class="fcard__label">状态</span><strong id="factStatus">—</strong></div>
-            <a class="fcard fcard--link" id="factTmdb" href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" hidden>
-              <span class="fcard__label">TMDB</span>
-              <strong>查看详情</strong>
-            </a>
-          </div>
-        </section>
-
-        <!-- 导演与主演 -->
-        <section class="container crew-section">
-          <div class="section-head crew-head">
-            <h3>导演与主演</h3>
-            <div class="row-nav">
-              <button class="row-btn" type="button" data-crew-dir="-1" aria-label="往回看">←</button>
-              <button class="row-btn" type="button" data-crew-dir="1" aria-label="往后看">→</button>
+          <div class="dhero__blur ph" id="detailBlur"></div>
+          <button class="hero-refresh" id="heroRotate" type="button" hidden aria-label="换一张海报">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+          <div class="dhero__bottom">
+            <div class="dhero__left">
+              <h1 class="dhero__title" id="detailTitle">加载中…</h1>
+              <p class="dhero__intro" id="detailIntro"></p>
+              <div class="dhero__facts">
+                <div class="fcard"><span class="fcard__label">评分</span><strong id="factScore">—</strong></div>
+                <div class="fcard"><span class="fcard__label">年份</span><strong id="factYear">—</strong></div>
+                <div class="fcard"><span class="fcard__label">类型</span><strong id="factGenre">—</strong></div>
+                <div class="fcard"><span class="fcard__label">地区</span><strong id="factRegion">—</strong></div>
+                <div class="fcard"><span class="fcard__label">状态</span><strong id="factStatus">—</strong></div>
+                <a class="fcard fcard--link" id="factTmdb" href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" hidden>
+                  <span class="fcard__label">TMDB</span>
+                  <strong>查看详情</strong>
+                </a>
+                <button class="fcard fcard--fav" id="favBtn" type="button" aria-pressed="false" hidden>
+                  <span class="fcard__label">片单</span>
+                  <strong class="fcard__value">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+                    <span>收藏</span>
+                  </strong>
+                </button>
+              </div>
+            </div>
+            <div class="dhero__cast" id="detailCast">
+              <div class="hcast-row" id="castDirectors"></div>
+              <div class="hcast-row" id="castActors"></div>
             </div>
           </div>
-          <div class="crew-row" id="crewRow"></div>
-        </section>
-
-        <!-- 剧照 -->
-        <section class="container stills-section">
-          <h3>剧照预览</h3>
-          <div class="stills-row" id="stillsRow"></div>
         </section>
       </main>`;
 
     const stateWrap = root.querySelector('#detailState');
     const hero = root.querySelector('#detailHero');
+    const bgLayer = root.querySelector('#detailBg');
     const blur = root.querySelector('#detailBlur');
     const imgEl = root.querySelector('#detailImg');
     const titleEl = root.querySelector('#detailTitle');
     const introEl = root.querySelector('#detailIntro');
-    const crewRow = root.querySelector('#crewRow');
+    const rotateBtn = root.querySelector('#heroRotate');
+    const rowDirectors = root.querySelector('#castDirectors');
+    const rowActors = root.querySelector('#castActors');
 
     let cancelled = false;
+    let heroBusy = false;
+    let heroList = [];
+    let heroIndex = 0;
+    let heroTimer = 0;
+    const AUTO_ROTATE_MS = 8000;
+    const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* ---------- 载入遮罩：数据与首图就绪前盖住导航和占位内容 ---------- */
+
+    const loadingEl = root.querySelector('#detailLoading');
+    let loadingDone = false;
+    let loadingTimer = setTimeout(finishLoading, 8000);
+
+    function finishLoading() {
+      if (loadingDone || cancelled || !loadingEl) return;
+      loadingDone = true;
+      clearTimeout(loadingTimer);
+      loadingEl.classList.add('is-done');
+      setTimeout(() => { if (!cancelled) loadingEl.remove(); }, 320);
+    }
+
+    /** 等当前海报图片解码完成（最多 2.5 秒），避免淡出后图片还在空窗 */
+    function waitHeroImage() {
+      return new Promise((resolve) => {
+        if (!imgEl || imgEl.hidden || imgEl.style.display === 'none' || !imgEl.getAttribute('src')) {
+          resolve();
+          return;
+        }
+        if (imgEl.complete) {
+          resolve();
+          return;
+        }
+        const done = () => {
+          clearTimeout(timer);
+          imgEl.removeEventListener('load', done);
+          imgEl.removeEventListener('error', done);
+          resolve();
+        };
+        const timer = setTimeout(done, 2500);
+        imgEl.addEventListener('load', done);
+        imgEl.addEventListener('error', done);
+      });
+    }
+
+    /* ---------- 大海报：点右上角刷新按钮换图；接口只返回高清图，不足两张不显示按钮 ---------- */
+
+    /** 背景铺不满时用同图模糊填充：底图与底部模糊带同步换图 */
+    function setHeroBackdrops(url) {
+      [bgLayer, blur].forEach((node) => {
+        if (!node) return;
+        if (url) {
+          node.style.backgroundImage = `url("${url}")`;
+          node.classList.remove('ph');
+        } else {
+          node.style.backgroundImage = '';
+          node.classList.add('ph');
+        }
+      });
+    }
+
+    function syncHeroCount() {
+      if (rotateBtn) rotateBtn.setAttribute('aria-label', `换一张海报（${heroIndex + 1}/${heroList.length}）`);
+    }
+
+    function initHeroRotation(m) {
+      heroList = Array.isArray(m.heroImages) ? m.heroImages.filter(Boolean) : [];
+      if (heroList.length < 2 || !rotateBtn) return;
+      const current = imgEl ? imgEl.getAttribute('src') : '';
+      const idx = current ? heroList.indexOf(current) : -1;
+      heroIndex = idx >= 0 ? idx : 0;
+      rotateBtn.hidden = false;
+      syncHeroCount();
+      rotateBtn.addEventListener('click', () => {
+        rotateHero();
+        startHeroAuto();
+      });
+      startHeroAuto();
+    }
+
+    /** 每 8 秒自动换下一张；手动点击按钮会重置倒计时 */
+    function startHeroAuto() {
+      stopHeroAuto();
+      if (reduceMotion || heroList.length < 2) return;
+      heroTimer = setInterval(() => {
+        if (document.hidden) return;
+        rotateHero();
+      }, AUTO_ROTATE_MS);
+    }
+
+    function stopHeroAuto() {
+      if (heroTimer) {
+        clearInterval(heroTimer);
+        heroTimer = 0;
+      }
+    }
+
+    async function rotateHero() {
+      if (heroBusy || heroList.length < 2) return;
+      heroBusy = true;
+      const next = (heroIndex + 1) % heroList.length;
+      const src = heroList[next];
+      // 先预载，载完再淡入，避免换图时闪空白
+      try {
+        const probe = new Image();
+        probe.src = src;
+        await probe.decode();
+      } catch { /* 预载失败也继续切换，交给 onerror 兜底 */ }
+      if (cancelled) { heroBusy = false; return; }
+      heroIndex = next;
+      if (imgEl) {
+        imgEl.classList.add('is-swapping');
+        setTimeout(() => {
+          if (cancelled) return;
+          imgEl.src = src;
+          imgEl.hidden = false;
+          imgEl.style.display = '';
+          imgEl.classList.remove('is-swapping');
+        }, 180);
+      }
+      setHeroBackdrops(src);
+      syncHeroCount();
+      heroBusy = false;
+    }
 
     function setText(selector, value) {
       const node = root.querySelector(selector);
       if (node) node.textContent = value;
     }
-
-    /* 主演行：标题右侧的前进/后退按钮，一次滚动约一屏宽 */
-    root.querySelectorAll('[data-crew-dir]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!crewRow) return;
-        const dir = Number(btn.getAttribute('data-crew-dir')) || 1;
-        const step = Math.max(260, crewRow.clientWidth - 120);
-        crewRow.scrollBy({ left: dir * step, behavior: 'smooth' });
-      });
-    });
 
     /* 先显示本地已缓存的大海报（命中即秒开；未缓存 404 时静默退回渐变） */
     if (Number.isInteger(id) && id > 0 && imgEl) {
@@ -100,24 +209,37 @@
       imgEl.hidden = false;
       imgEl.onerror = () => {
         imgEl.style.display = 'none';
-        if (blur) blur.classList.add('ph');
+        setHeroBackdrops('');
       };
-      if (blur) {
-        blur.style.backgroundImage = `url("${localSrc}")`;
-        blur.classList.remove('ph');
-        const probe = new Image();
-        probe.onerror = () => {
-          blur.style.backgroundImage = '';
-          blur.classList.add('ph');
-        };
-        probe.src = localSrc;
-      }
+      setHeroBackdrops(localSrc);
+      const probe = new Image();
+      probe.onerror = () => setHeroBackdrops('');
+      probe.src = localSrc;
     }
+
+    /* 按钮与底部信息贴着“海报图片”的边：图片居中、两侧模糊填充时按图片实际位置量出左右内衬 */
+    function syncHeroFrame() {
+      if (!hero || !imgEl) return;
+      const style = document.documentElement.style;
+      const hr = hero.getBoundingClientRect();
+      const ir = imgEl.getBoundingClientRect();
+      const show = ir.width > 0 && hr.width > 0;
+      style.setProperty('--dhero-inset-l', `${show ? Math.max(0, Math.round(ir.left - hr.left)) : 0}px`);
+      style.setProperty('--dhero-inset-r', `${show ? Math.max(0, Math.round(hr.right - ir.right)) : 0}px`);
+    }
+
+    const heroObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(syncHeroFrame) : null;
+    if (heroObserver) {
+      if (hero) heroObserver.observe(hero);
+      if (imgEl) heroObserver.observe(imgEl);
+    }
+    window.addEventListener('resize', syncHeroFrame);
+    syncHeroFrame();
 
     function initFavorite(m) {
       const btn = root.querySelector('#favBtn');
       if (!btn) return;
-      const label = btn.querySelector('span');
+      const label = btn.querySelector('strong span');
       const sync = () => {
         const active = window.KK.isFavorite(m.mediaType, m.id);
         btn.classList.toggle('active', active);
@@ -135,65 +257,60 @@
       sync();
     }
 
-    function personNode(name, role, photo, isDirector) {
-      const node = el('div', 'person' + (isDirector ? ' person--director' : ''));
-      const avatar = el('span', 'person__avatar');
-      if (photo) {
+    /* 右下角头像行：有头像放头像，没有头像的用透明文字占位 */
+    function castNode(person) {
+      const name = person.name || '未知';
+      const node = el('span', 'hcast');
+      const avatar = el('span', 'hcast__avatar');
+      if (person.photo) {
         const img = el('img');
-        img.src = photo;
+        img.src = person.photo;
         img.alt = name;
         img.loading = 'lazy';
         avatar.appendChild(img);
       } else {
-        avatar.textContent = (name || '?').slice(0, 1);
+        node.classList.add('hcast--text');
+        avatar.textContent = name.slice(0, 1);
       }
       node.appendChild(avatar);
-      node.appendChild(el('span', 'person__role', role));
-      node.appendChild(el('b', '', name));
+      node.appendChild(el('em', 'hcast__name', name));
+      node.title = name;
       return node;
     }
 
-    function renderCrew(m) {
-      if (!crewRow) return;
-      clear(crewRow);
-      const directors = Array.isArray(m.directors) ? m.directors : [];
-      directors.forEach((name) => {
-        crewRow.appendChild(personNode(name, '导演', '', true));
-      });
-      if (directors.length) {
-        const divider = el('div', 'crew-divider');
-        divider.setAttribute('aria-hidden', 'true');
-        crewRow.appendChild(divider);
+    function renderHeroCast(m) {
+      const list = Array.isArray(m.directorList) ? m.directorList.filter((p) => p && p.name) : [];
+      const directors = list.length
+        ? list
+        : (Array.isArray(m.directors) ? m.directors : []).map((name) => ({ name, photo: '' }));
+      const actors = Array.isArray(m.cast) ? m.cast.slice(0, 6) : [];
+      if (rowDirectors) {
+        clear(rowDirectors);
+        if (directors.length) {
+          rowDirectors.appendChild(el('span', 'hcast-label', '导演'));
+          directors.forEach((p) => rowDirectors.appendChild(castNode(p)));
+        } else {
+          rowDirectors.hidden = true;
+        }
       }
-      (Array.isArray(m.cast) ? m.cast : []).slice(0, 6).forEach((p) => {
-        crewRow.appendChild(personNode(p.name || '未知', p.character || '主演', p.photo || ''));
-      });
-    }
-
-    function renderStills(m) {
-      const section = root.querySelector('.stills-section');
-      const row = root.querySelector('#stillsRow');
-      if (!row) return;
-      clear(row);
-      const stills = Array.isArray(m.stills) ? m.stills.filter(Boolean) : [];
-      // 没有剧照：整个板块不显示
-      if (!stills.length) {
-        if (section) section.style.display = 'none';
-        return;
+      if (rowActors) {
+        clear(rowActors);
+        if (actors.length) {
+          rowActors.appendChild(el('span', 'hcast-label', '主演'));
+          actors.forEach((p) => rowActors.appendChild(castNode(p)));
+        } else {
+          rowActors.hidden = true;
+        }
       }
-      stills.forEach((src, i) => {
-        const fig = el('div', 'still-ph');
-        const img = el('img');
-        img.src = src;
-        img.alt = `${m.title || '影片'} 剧照 ${i + 1}`;
-        img.loading = 'lazy';
-        fig.appendChild(img);
-        row.appendChild(fig);
-      });
+      if (!directors.length && !actors.length) {
+        const castBox = root.querySelector('#detailCast');
+        if (castBox) castBox.hidden = true;
+      }
     }
 
     function showFatal(title, message) {
       if (cancelled) return;
+      finishLoading();
       if (titleEl) titleEl.textContent = title;
       if (introEl) introEl.textContent = message;
       if (stateWrap) {
@@ -201,10 +318,6 @@
         clear(stateWrap).appendChild(stateBox(title, message, '回首页', () => ctx.navigate('/')));
       }
       if (hero) hero.style.display = 'none';
-      ['.detail-facts', '.crew-section', '.stills-section'].forEach((selector) => {
-        const node = root.querySelector(selector);
-        if (node) node.style.display = 'none';
-      });
     }
 
     async function boot() {
@@ -224,14 +337,9 @@
         return;
       }
 
-      // 大海报：接口返回后修正地址（本地缓存原图优先，回退 w1280）与文案
-      const hd = m.posterHd || m.backdrop;
-      if (hd && blur) {
-        blur.style.backgroundImage = `url("${hd}")`;
-        blur.classList.remove('ph');
-      } else if (blur) {
-        blur.classList.add('ph');
-      }
+      // 大海报：接口返回后修正地址（本地缓存原图优先，其次轮换原图，回退 w1280）
+      const hd = m.posterHd || (Array.isArray(m.heroImages) && m.heroImages[0]) || m.backdrop;
+      setHeroBackdrops(hd);
       if (imgEl) {
         imgEl.alt = `${m.title || '影片'} 大海报`;
         if (hd) {
@@ -240,12 +348,14 @@
           imgEl.style.display = '';
           imgEl.onerror = () => {
             imgEl.style.display = 'none';
-            if (blur) blur.classList.add('ph');
+            setHeroBackdrops('');
           };
         } else {
           imgEl.hidden = true;
         }
       }
+      initHeroRotation(m);
+
       if (titleEl) titleEl.textContent = m.title || '未命名';
       if (introEl) introEl.textContent = m.overview || '这部影片暂时没有中文简介。';
       document.title = `${m.title || '影片'} · kankan`;
@@ -281,8 +391,12 @@
       setText('#factStatus', episodes > 0 ? `${base} · ${episodes} 集` : base);
 
       initFavorite(m);
-      renderCrew(m);
-      renderStills(m);
+      renderHeroCast(m);
+
+      await waitHeroImage();
+      if (cancelled) return;
+      syncHeroFrame();
+      finishLoading();
     }
 
     const ready = boot().catch((err) => {
@@ -292,7 +406,16 @@
 
     return {
       ready,
-      cleanup() { cancelled = true; },
+      cleanup() {
+        cancelled = true;
+        clearTimeout(loadingTimer);
+        stopHeroAuto();
+        window.removeEventListener('resize', syncHeroFrame);
+        if (heroObserver) heroObserver.disconnect();
+        const style = document.documentElement.style;
+        style.removeProperty('--dhero-inset-l');
+        style.removeProperty('--dhero-inset-r');
+      },
     };
   }
 

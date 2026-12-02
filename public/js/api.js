@@ -71,9 +71,6 @@ async function fetchJSON(url, options = {}) {
 
 /* 设置弹窗：配置网盘搜索引擎地址（服务端持久化，所有页面可用） */
 (function initSettings() {
-  const toggle = document.getElementById('settingsToggle');
-  if (!toggle) return;
-
   let modal = null;
   let lastFocus = null;
   let busy = false;
@@ -194,7 +191,13 @@ async function fetchJSON(url, options = {}) {
     close();
   }
 
-  toggle.addEventListener('click', open);
+  // 事件委托：设置入口由各视图自行放置（如网盘搜索页），按钮只需带 data-settings-open
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-settings-open]')) {
+      event.preventDefault();
+      open();
+    }
+  });
 })();
 
 /* ---------- 全局轻提示：顶部居中，2.2 秒自动消失 ---------- */

@@ -3,7 +3,5 @@ node_modules/
 data/
 log/
 *.log
-.playwright-mcp/
-# 浏览器自动化测试产物：截图统一放 .playwright-cli/
-.playwright-cli/
-.screenshots/
+# 浏览器自动化测试产物：截图统一放 .test-artifacts/
+.test-artifacts/

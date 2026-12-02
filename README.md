@@ -34,7 +34,7 @@ CF 版与本地版的差异：无磁盘，详情/海报本地缓存与日志文�
 | `/wall` | 全球影剧：最新 / 即将上映 / 动画 |
 | `/hua` | 华语片库：按平台看最新首播 |
 | `/favorites` | 收藏（电影 / 电视 / 动画） |
-| `/pan` | 网盘搜索 |
+| `/pan` | 网盘搜索：默认玩偶资源浏览墙，搜索后切换盘搜/觅搜结果 |
 | `/search?q=关键词&page=1` | 片名搜索 + 分页 |
 | `/movie/:id`、`/tv/:id` | 详情：海报 + 信息 + 演职员 + 剧照 |
 
@@ -50,6 +50,8 @@ CF 版与本地版的差异：无磁盘，详情/海报本地缓存与日志文�
 | `GET /api/movie/:id`、`/api/detail/:type/:id` | 影片详情 |
 | `GET /api/search?q=&page=` | 搜索 |
 | `GET /api/pan/search?q=` | 网盘搜索（`engine=mipan` 默认 / `pan`） |
+| `GET /api/wogg/list?site=&cat=&page=` | 资源站分类页 HTML（站点白名单 + 多域名故障切换，前端解析出海报浏览墙） |
+| `GET /api/wogg/detail?site=&path=` | 资源站详情页 HTML（站内相对路径白名单，前端解析出网盘链接列表） |
 | `GET/POST /api/settings` | 网盘搜索源配置（存 `data/settings.json`） |
 | `GET /api/img?url=` | 图片代理（仅 `image.tmdb.org`） |
 

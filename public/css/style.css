@@ -119,7 +119,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 @keyframes pulse { to { transform: scale(0.6); opacity: 0.5; } }
 
-/* ---------- 导航：菜单居左，搜索框居右；顶部融入背景，下滑出现浅色玻璃边框 ---------- */
+/* ---------- 导航：菜单居左，搜索框居右；顶部融入背景，下滑切换白色背景 ---------- */
 .mainmenu-area {
   position: fixed;
   left: 0; top: 0;
@@ -129,14 +129,13 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   background: transparent;
   transition: 0.3s;
 }
-/* 详情页导航仍叠在大海报上，随页面滚动 */
-.page-detail .mainmenu-area { position: absolute; }
+/* 详情页导航仍叠在大海报上，随页面滚动；只保留返回按钮可点，其余透明区域点击穿透（否则会挡住右上角刷新按钮） */
+.page-detail .mainmenu-area { position: absolute; pointer-events: none; }
+.page-detail .mainmenu-area .back-btn { pointer-events: auto; }
 .mainmenu-area.affix {
   position: fixed;
   padding: 10px 0;
-  background: rgba(255, 255, 255, 0.82);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: #fff;
   border-bottom: 1px solid rgba(72, 44, 191, 0.14); /* 下滑时才显示边框 */
   box-shadow: 0 5px 30px rgba(20, 20, 26, 0.08);
 }
@@ -163,10 +162,15 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   align-items: center;
   gap: 20px;
 }
-/* SPA：默认显示主导航；详情路由只显示左上角返回按钮 */
+/* SPA：默认显示主导航；详情路由只显示左上角返回按钮（贴海报图片左上角） */
 .nav-inner--detail { display: none; }
 .page-detail .nav-inner--main { display: none; }
-.page-detail .nav-inner--detail { display: flex; }
+/* 左右内边距 = 海报两侧模糊宽度（JS 量出的 --dhero-inset-*）+ 20px，返回按钮贴图片边 */
+.page-detail .nav-inner--detail {
+  display: flex;
+  max-width: none;
+  padding: 0 calc(var(--dhero-inset-r, 0px) + 20px) 0 calc(var(--dhero-inset-l, 0px) + 20px);
+}
 
 .nav-menu { display: flex; align-items: center; margin-right: auto; }
 ul.mainmenu { display: flex; gap: 28px; }
@@ -247,8 +251,18 @@ html[data-theme='dark'] .theme-toggle {
   color: #e9eaf6;
 }
 html[data-theme='dark'] .theme-toggle:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
-/* 设置按钮：沿用主题按钮外观，固定在导航最右侧 */
-.settings-toggle { font-size: 17px; }
+/* 设置按钮：与引擎胶囊组等高的大圆钮，图标用 SVG 保证居中清晰 */
+.settings-toggle {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.settings-toggle svg {
+  width: 21px;
+  height: 21px;
+}
 
 .nav-toggle { display: none; }
 
@@ -695,57 +709,119 @@ html[data-theme='dark'] body.page-home { background: #0b0b14; }
 
 /* ---------- 详情页：大海报 + 左下角片名/简介，导航融入背景 ---------- */
 .page-detail main { padding-top: 0; }
+/* 海报下方内容区跟随海报通栏铺满屏幕 */
+.page-detail .container { max-width: none; padding-left: 40px; padding-right: 40px; }
 
+/* 详情页载入遮罩：盖住导航与占位内容，数据+首图就绪后淡出 */
+.dhero-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: radial-gradient(ellipse at 50% 35%, #2e2560 0%, #171233 62%, #0f0c24 100%);
+  transition: opacity 0.3s ease;
+}
+.dhero-loading.is-done { opacity: 0; pointer-events: none; }
+.dhero-loading__spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  border-top-color: rgba(255, 255, 255, 0.85);
+  animation: dheroSpin 0.85s linear infinite;
+}
+.dhero-loading__text {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 13px;
+  letter-spacing: 4px;
+}
+@keyframes dheroSpin { to { transform: rotate(360deg); } }
+
+/* 详情页大海报：通栏铺满屏幕，高度按原图 16:9 比例，但不超过一屏（矮窗口不出现下滑） */
 .dhero {
   position: relative;
-  height: 62vh;
-  min-height: 420px;
-  max-height: 680px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 100svh;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #241d4f;
+  background: radial-gradient(ellipse at 50% 35%, #2e2560 0%, #171233 62%, #0f0c24 100%);
 }
-.dhero__blur {
+/* 底图：主图铺不满宽度时露出的同图模糊填充 */
+.dhero__bg {
   position: absolute;
   inset: -40px;
+  z-index: 0;
   background-size: cover;
-  background-position: center;
-  /* 同图模糊铺满：主图比例不符时的留白由它兜底 */
-  filter: blur(36px) saturate(1.2) brightness(0.85);
-  transform: scale(1.08);
+  background-position: center 30%;
+  filter: blur(42px) saturate(1.2) brightness(0.62);
+}
+.dhero__bg.ph { background-image: linear-gradient(160deg, #482cbf, #6ac6f0); }
+/* 仅保留底部模糊带：同图模糊，垫在片名/简介下方，不铺满整个背景 */
+.dhero__blur {
+  position: absolute;
+  left: -30px; right: -30px; bottom: -30px;
+  height: 46%;
+  z-index: 2;
+  background-size: cover;
+  background-position: center 30%;
+  filter: blur(34px) saturate(1.15) brightness(0.72);
+  -webkit-mask-image: linear-gradient(to top, #000 42%, transparent 96%);
+  mask-image: linear-gradient(to top, #000 42%, transparent 96%);
 }
 /* 没有背景图时的兜底渐变 */
 .dhero__blur.ph { background-image: linear-gradient(160deg, #482cbf, #6ac6f0); }
-/* 主图：完整显示不裁切，边缘羽化融入模糊背景 */
+/* 主图：按原图自然宽度展示，超出屏幕才等比收窄；左右边缘渐隐融入两侧模糊底图，底部渐隐接模糊带 */
 .dhero__img {
   position: relative;
   z-index: 1;
-  height: 100%;
-  width: auto; /* 等比缩放：高度撑满，宽度按比例收缩 */
-  object-fit: contain;
-  /* 左右 + 底部羽化，顶部保持不透明 */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12%, #000 88%, transparent 100%),
-    linear-gradient(180deg, #000 0, #000 78%, transparent 99%);
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  -webkit-mask-image:
+    linear-gradient(180deg, #000 0, #000 84%, transparent 100%),
+    linear-gradient(90deg, transparent 0, #000 96px, #000 calc(100% - 96px), transparent 100%);
+  mask-image:
+    linear-gradient(180deg, #000 0, #000 84%, transparent 100%),
+    linear-gradient(90deg, transparent 0, #000 96px, #000 calc(100% - 96px), transparent 100%);
   -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent 0, #000 12%, #000 88%, transparent 100%),
-    linear-gradient(180deg, #000 0, #000 78%, transparent 99%);
   mask-composite: intersect;
+  transition: opacity 0.28s ease;
 }
+/* 轮换时先淡出，新图加载后再淡入 */
+.dhero__img.is-swapping { opacity: 0; }
 .dhero__shade {
   position: absolute;
   inset: 0;
   z-index: 2;
   background: linear-gradient(to top, rgba(23, 13, 66, 0.92) 0%, rgba(23, 13, 66, 0.4) 28%, rgba(23, 13, 66, 0.05) 60%, transparent 100%);
 }
-/* 片名 + 简介：同一内容块，间距固定 */
-.dhero__info {
+/* 海报底部布局：左下角片名/简介/信息卡片，右下角导演主演头像两行；左右贴海报图片边（模糊宽度 + 20px） */
+.dhero__bottom {
   position: absolute;
-  left: max(20px, calc((100% - 1140px) / 2));
-  bottom: 24px;
-  z-index: 3;
-  max-width: min(760px, calc(100% - 280px));
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px 32px;
+  padding: 0 calc(var(--dhero-inset-r, 0px) + 20px) 0 calc(var(--dhero-inset-l, 0px) + 20px);
+  pointer-events: none;
+}
+/* 片名 + 简介 + 信息卡片：左下角；左栏宽度由卡片行决定（简介不参与撑宽），简介与卡片行同宽完整显示 */
+.dhero__left {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 760px;
 }
 .dhero__title {
   margin: 0;
@@ -756,171 +832,156 @@ html[data-theme='dark'] body.page-home { background: #0b0b14; }
 }
 .dhero__intro {
   margin: 8px 0 0;
-  max-width: 560px;
+  width: 0;
+  min-width: 100%;
   color: rgba(255, 255, 255, 0.85);
   font-size: 14px;
   line-height: 1.85;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
-/* 海报右下角：收藏按钮 */
-.dhero__actions {
-  position: absolute;
-  right: max(20px, calc((100% - 1140px) / 2));
-  bottom: 24px;
-  z-index: 4;
+/* 信息小卡片：透明玻璃样式，简介下方一行；内容定宽，不撑满 */
+.dhero__facts {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+  margin-top: 16px;
+  pointer-events: auto;
 }
-
-/* 信息小卡片行：始终单行，窄屏横向滚动且隐藏滚动条 */
-.detail-facts { padding-top: 40px; }
-.fact-cards {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.fact-cards::-webkit-scrollbar { height: 0; }
 .fcard {
-  flex: 1 0 130px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid #e6e9fa;
-  border-radius: 14px;
-  padding: 16px 14px;
+  flex: 0 0 auto;
+  min-width: 86px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
   text-align: center;
-  box-shadow: 0 12px 26px -18px rgba(67, 67, 69, 0.35);
-  transition: 0.3s;
+  transition: 0.25s;
 }
 .fcard[hidden] { display: none; }
-.fcard--link strong { color: var(--c1); }
-.fcard:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
 .fcard__label {
   display: block;
-  font-size: 12px;
-  letter-spacing: 3px;
-  color: var(--muted);
-  margin-bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 3px;
 }
-.fcard strong { color: var(--dark); font-size: 17px; }
-
-/* 详情页收藏按钮：位于大海报右下角，深色玻璃样式 */
-.fav-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 50px;
-  background: rgba(255, 255, 255, 0.22);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+.fcard strong {
+  display: inline-block;
+  max-width: 160px;
   color: #fff;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: 1px;
-  cursor: pointer;
-  transition: 0.3s;
-}
-.fav-btn[hidden] { display: none; }
-.fav-btn:hover {
-  background: rgba(255, 255, 255, 0.32);
-  border-color: rgba(255, 255, 255, 0.55);
-  color: #fff;
-  transform: translateY(-1px);
-}
-.fav-btn svg { width: 16px; height: 16px; }
-.fav-btn.active {
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.35);
-}
-.fav-btn.active:hover { background: rgba(255, 255, 255, 0.32); color: #fff; }
-.fav-btn.active svg {
-  color: #ff4d6d;
-  fill: currentColor;
-}
-
-/* 导演与主演：单行横向排列，超出一行时用标题右侧的前进/后退按钮滚动 */
-.crew-section { padding-top: 44px; }
-.crew-head { margin-bottom: 18px; }
-.crew-head h3 { margin: 0; }
-.crew-row {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-behavior: smooth;
-  scrollbar-width: none;           /* Firefox：隐藏横向滚动条 */
-  -ms-overflow-style: none;        /* 旧版 Edge/IE */
-  padding: 3px 2px 8px;            /* 避免裁掉头像描边和阴影 */
-}
-.crew-row::-webkit-scrollbar { width: 0; height: 0; }
-.person {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-}
-.person b {
-  color: var(--dark);
-  font-size: 13px;
-  max-width: 90px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  vertical-align: bottom;
 }
-.person__role { font-size: 12px; color: var(--muted); }
-.person__avatar {
-  width: 72px; height: 72px;
+.fcard:hover { background: rgba(255, 255, 255, 0.22); transform: translateY(-2px); }
+/* 收藏卡片：与信息卡片同样式，点击切换收藏 */
+.fcard--fav {
+  cursor: pointer;
+  font: inherit;
+  color: #fff;
+}
+.fcard--fav .fcard__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+.fcard--fav svg { width: 15px; height: 15px; }
+.fcard--fav.active svg { color: #ff4d6d; fill: currentColor; }
+/* 大海报右上角：刷新换图按钮（圆形玻璃，贴海报图片右上角，与返回按钮对称） */
+.hero-refresh {
+  position: absolute;
+  top: 18px;
+  right: calc(var(--dhero-inset-r, 0px) + 20px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 50%;
-  overflow: hidden;
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  cursor: pointer;
+  transition: 0.3s;
+}
+.hero-refresh[hidden] { display: none; }
+.hero-refresh svg { width: 17px; height: 17px; transition: transform 0.4s; }
+.hero-refresh:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--c1);
+  border-color: transparent;
+}
+.hero-refresh:hover svg { transform: rotate(90deg); }
+html[data-theme='dark'] .hero-refresh { background: rgba(255, 255, 255, 0.1); }
+html[data-theme='dark'] .hero-refresh:hover { background: rgba(255, 255, 255, 0.3); color: #fff; }
+
+/* 右下角：导演一行、主演一行头像；没有头像的用透明文字头像占位 */
+.dhero__cast {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: auto;
+}
+.dhero__cast[hidden] { display: none; }
+.hcast-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 12px;
+}
+.hcast-row[hidden] { display: none; }
+.hcast-label {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.72);
+  margin-right: 2px;
+}
+.hcast {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 56px;
+}
+.hcast__avatar {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  font-size: 26px;
-  font-weight: 700;
-  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
-  box-shadow: 0 14px 26px -14px rgba(67, 67, 69, 0.5);
-  background-image: linear-gradient(160deg, #482cbf, #6ac6f0);
-}
-.person__avatar img { width: 100%; height: 100%; object-fit: cover; }
-.person--director .person__avatar {
-  width: 86px; height: 86px;
-  border: 3px solid #fff;
-  outline: 1px solid #d5d9f2;
-}
-.crew-divider { width: 1px; height: 76px; background: #d5d9f2; }
-.crew-cast { display: flex; gap: 24px; flex-wrap: wrap; }
-
-/* 剧照 */
-.stills-section { padding-bottom: 70px; }
-.stills-section h3 { margin-bottom: 18px; }
-.stills-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-.still-ph {
-  aspect-ratio: 16 / 9;
-  border-radius: 12px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
   overflow: hidden;
-  background: #241d4f;
-  box-shadow: 0 14px 30px -16px rgba(67, 67, 69, 0.4);
-  transition: 0.35s;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
-.still-ph img { width: 100%; height: 100%; object-fit: cover; }
-.still-ph:hover { transform: translateY(-6px); box-shadow: var(--shadow); }
+.hcast__avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hcast__name {
+  max-width: 100%;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
 
 /* ---------- 华语片库：平台切换 + 占位海报 ---------- */
 .platform-bar {
@@ -1033,7 +1094,7 @@ html[data-theme='dark'] .hero-tag {
 }
 html[data-theme='dark'] .hposter { border-color: rgba(255, 255, 255, 0.15); }
 html[data-theme='dark'] .mainmenu-area.affix {
-  background: rgba(18, 18, 31, 0.85);
+  background: #12121f;
   border-bottom-color: rgba(255, 255, 255, 0.06);
 }
 html[data-theme='dark'] .mainmenu-area.affix ul.mainmenu a { color: #e9eaf6; }
@@ -1114,17 +1175,6 @@ html[data-theme='dark'] .pager button:hover:not([disabled]) {
   border-color: transparent;
 }
 html[data-theme='dark'] .pager .mono { color: #8b90ad; }
-html[data-theme='dark'] .fcard {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: none;
-}
-html[data-theme='dark'] .fcard strong { color: #e9eaf6; }
-html[data-theme='dark'] .fcard__label { color: #8b90ad; }
-html[data-theme='dark'] .person b { color: #e9eaf6; }
-html[data-theme='dark'] .person__role { color: #8b90ad; }
-html[data-theme='dark'] .crew-divider { background: rgba(255, 255, 255, 0.12); }
-html[data-theme='dark'] .still-ph { background: #191926; }
 html[data-theme='dark'] .dhero { background: #12121f; }
 html[data-theme='dark'] .footer-area {
   border-top-color: rgba(255, 255, 255, 0.06);
@@ -1132,20 +1182,24 @@ html[data-theme='dark'] .footer-area {
 }
 html[data-theme='dark'] .footer-inner { color: #8b90ad; }
 html[data-theme='dark'] .footer-menu a:hover { color: #c9d2ff; }
-/* 详情页导航：左上角仅保留图标返回按钮（无文字，右侧无按钮） */
+/* 详情页导航：左上角矩形返回按钮（箭头 + 文字） */
 .page-detail .back-btn {
   flex: none;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 38px;
+  gap: 5px;
   height: 38px;
-  border-radius: 50%;
+  padding: 0 16px 0 11px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
   transition: 0.3s;
 }
+.page-detail .back-btn svg { width: 17px; height: 17px; }
 .page-detail .back-btn:hover {
   background: rgba(255, 255, 255, 0.85);
   color: var(--c1);
@@ -1251,10 +1305,10 @@ html[data-theme='dark'] .page-detail .back-btn:hover { background: rgba(255, 255
 }
 .pan-tab:hover { color: var(--blue); border-color: var(--blue); }
 .pan-tab.active {
-  background-image: var(--grad);
-  color: #fff;
+  background: rgba(72, 44, 191, 0.12);
+  color: var(--c1);
   border-color: transparent;
-  box-shadow: 0 12px 24px -12px rgba(72, 44, 191, 0.6);
+  font-weight: 700;
 }
 .pan-list {
   display: flex;
@@ -1362,29 +1416,144 @@ html[data-theme='dark'] .page-detail .back-btn:hover { background: rgba(255, 255
   font-size: 12px;
   color: var(--muted);
 }
-/* 欢迎语：尚未发起搜索时的空状态，搜索后由结果替换 */
-.pan-welcome {
-  padding: 44px 24px;
-  border: 1px dashed #d5d9f2;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.55);
-  text-align: center;
+/* 资源站浏览墙：站点下拉 + 分类 chips + 右侧分页 + 海报网格 */
+.wogg-wall { margin-top: 4px; scroll-margin-top: 96px; }
+.wogg-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
 }
-.pan-welcome__title {
-  margin: 0 0 8px;
-  font-size: 18px;
-  color: var(--dark);
+.wogg-bar .pan-tabs {
+  flex: 1 1 auto;
+  margin-bottom: 0;
 }
-.pan-welcome__desc {
+/* 站点下拉：触发钮与未选中分类胶囊同款 + 自定义毛玻璃菜单 */
+.wogg-site { flex: none; position: relative; display: inline-flex; }
+.wogg-site__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px 7px 16px;
+  border: 1px solid #d5d9f2;
+  border-radius: 50px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: 0.3s;
+}
+.wogg-site__btn svg {
+  width: 13px;
+  height: 13px;
+  transition: transform 0.25s;
+}
+.wogg-site__btn:hover { color: var(--blue); border-color: var(--blue); }
+.wogg-site.open .wogg-site__btn svg { transform: rotate(180deg); }
+.wogg-site__menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 80;
+  min-width: 104px;
   margin: 0;
-  font-size: 14px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(72, 44, 191, 0.1);
+  box-shadow: 0 14px 36px -8px rgba(23, 16, 66, 0.18);
+  animation: siteMenuIn 0.18s ease;
+}
+@keyframes siteMenuIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.wogg-site__opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px 9px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--dark);
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+.wogg-site__opt:hover { background: rgba(72, 44, 191, 0.08); }
+.wogg-site__opt.is-active {
+  background: rgba(72, 44, 191, 0.12);
+  color: var(--c1);
+  font-weight: 700;
+}
+.wogg-site__check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  visibility: hidden;
+}
+.wogg-site__opt.is-active .wogg-site__check { visibility: visible; }
+html[data-theme='dark'] .wogg-site__btn {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #a9aec7;
+}
+html[data-theme='dark'] .wogg-site__btn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+html[data-theme='dark'] .wogg-site__menu {
+  background: rgba(30, 32, 44, 0.94);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.55);
+}
+html[data-theme='dark'] .wogg-site__opt { color: rgba(255, 255, 255, 0.85); }
+html[data-theme='dark'] .wogg-site__opt:hover { background: rgba(255, 255, 255, 0.08); }
+html[data-theme='dark'] .wogg-site__opt.is-active { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.wogg-pager {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.wogg-pager__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #d5d9f2;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--c1);
+  cursor: pointer;
+  transition: 0.3s;
+}
+.wogg-pager__btn svg { width: 15px; height: 15px; }
+.wogg-pager__btn:hover:not(:disabled) { border-color: var(--blue); background: #fff; color: var(--blue); }
+.wogg-pager__btn:disabled { opacity: 0.35; cursor: default; }
+.wogg-pager__info {
+  min-width: 72px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--muted);
 }
-html[data-theme='dark'] .pan-welcome {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
+html[data-theme='dark'] .wogg-pager__btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #e9eaf6;
 }
-html[data-theme='dark'] .pan-welcome__title { color: #e9eaf6; }
+html[data-theme='dark'] .wogg-pager__btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.wogg-grid { margin-top: 4px; }
 html[data-theme='dark'] .pan-item {
   background: rgba(255, 255, 255, 0.04);
   border-color: rgba(255, 255, 255, 0.1);
@@ -1401,7 +1570,7 @@ html[data-theme='dark'] .pan-tab {
 }
 html[data-theme='dark'] .pan-tab:hover { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
 html[data-theme='dark'] .pan-tab.active {
-  background-image: var(--grad);
+  background: rgba(255, 255, 255, 0.14);
   color: #fff;
   border-color: transparent;
 }
@@ -1422,6 +1591,70 @@ html[data-theme='dark'] .pan-item--skeleton {
   background: rgba(255, 255, 255, 0.06);
   animation: none;
 }
+
+/* ---------- 资源详情弹层（浏览墙点卡片） ---------- */
+/* 特异性压过基础弹窗的 max-width / 居中布局 */
+.kk-modal__dialog.wall-sheet {
+  max-width: 620px;
+  max-height: min(84vh, 720px);
+  display: flex;
+  flex-direction: column;
+}
+.wall-sheet .kk-modal__head { margin-bottom: 14px; }
+.wall-sheet__head { display: flex; gap: 14px; margin-bottom: 14px; }
+.wall-sheet__cover {
+  flex: none;
+  width: 78px;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(160deg, #482cbf, #6ac6f0);
+}
+.wall-sheet__cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wall-sheet__cover--empty::after {
+  content: '暂无海报';
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+}
+.wall-sheet__meta { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.wall-sheet__meta p { margin: 0; font-size: 13px; color: var(--muted); }
+.wall-sheet__meta a { color: var(--c1); font-weight: 600; text-decoration: none; }
+.wall-sheet__meta a:hover { text-decoration: underline; }
+.wall-sheet__list {
+  display: grid;
+  gap: 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 64px;
+  padding-right: 4px;
+}
+/* 允许行收缩到容器宽度以内（否则长链接以 min-content 撑破弹层） */
+.wall-sheet__list > .pan-item { min-width: 0; }
+.wall-sheet .pan-item { padding: 12px 14px; background: #f7f8fd; }
+.wall-res__url {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .kk-modal.kk-modal--sheet { align-items: flex-end; padding: 0; }
+  .kk-modal.kk-modal--sheet .kk-modal__dialog {
+    max-width: 100%;
+    width: 100%;
+    max-height: 86vh;
+    border-radius: 18px 18px 0 0;
+    border-bottom: none;
+  }
+  .wall-res__url { max-width: 150px; }
+}
+html[data-theme='dark'] .wall-sheet .pan-item { background: rgba(255, 255, 255, 0.05); }
+html[data-theme='dark'] .wall-sheet__meta a { color: #a8b6f8; }
 
 /* ---------- 设置弹窗 ---------- */
 .kk-modal {
@@ -1556,8 +1789,12 @@ html[data-theme='dark'] .kk-btn--ghost:hover { background: rgba(255, 255, 255, 0
     margin: 0 auto;
     width: 100%;
   }
-  .dhero { min-height: 440px; }
-  .crew-divider { display: none; }
+  .dhero__facts { gap: 8px; }
+  .dhero__facts .fcard { padding: 7px 9px; }
+  .dhero__facts .fcard__label { letter-spacing: 1px; }
+  .dhero__cast { gap: 8px; }
+  .hcast { width: 48px; gap: 4px; }
+  .hcast__avatar { width: 44px; height: 44px; }
   .section-padding { padding: 20px 0; }
 }
 
@@ -1609,17 +1846,59 @@ html[data-theme='dark'] .kk-btn--ghost:hover { background: rgba(255, 255, 255, 0
   .pan-item { flex-direction: column; align-items: stretch; gap: 12px; }
   .pan-item__side { justify-content: space-between; }
   .pan-item__open { flex: none; }
+  /* 普通海报网格：手机固定两列（资源墙三列规则在下文单独覆盖） */
+  .poster-grid:not(.wogg-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  /* 资源浏览墙：窄屏固定 3 列，海报卡不再撑满整屏 */
+  .wogg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .wogg-grid .pcard { min-width: 0; }
+  .wogg-grid .pcard__meta { padding-top: 6px; }
+  .wogg-grid .pcard__meta h3 { font-size: 13px; }
+  .wogg-grid .pcard__date { font-size: 11px; }
   .home-area { padding: 120px 0 40px; }
   .hero-carousel { --hp-shift: 92px; height: 300px; }
   .hposter { width: 150px; height: 218px; border-width: 4px; }
   .hposter__fallback { font-size: 28px; }
   .poster-row .pcard { flex-basis: 140px; }
-  .stills-row { grid-template-columns: 1fr; }
-  .dhero { min-height: 300px; }
-  .dhero__info {
-    left: 20px; right: 20px; bottom: 72px;
+  /* 详情页大海报：主图贴导航下方完整显示，文字排在底部模糊带上（不再绝对定位） */
+  .dhero {
+    aspect-ratio: auto;
+    height: auto; min-height: 0;
+    max-height: none;
+    display: block;
+    padding: 72px 0 0;
+  }
+  .dhero__img {
+    display: block;
+    width: 100%; height: auto; max-height: none;
+    -webkit-mask-image:
+      linear-gradient(180deg, #000 0, #000 84%, transparent 100%),
+      linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+    mask-image:
+      linear-gradient(180deg, #000 0, #000 84%, transparent 100%),
+      linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  }
+  .dhero__blur { top: 48%; bottom: -30px; height: auto; }
+  .dhero__bottom {
+    position: relative;
+    left: auto; right: auto; bottom: auto;
+    display: block;
+    padding: 0;
+  }
+  .dhero__left {
+    margin: 18px 20px 0;
     max-width: none;
   }
-  .dhero__intro { max-width: none; }
-  .dhero__actions { right: 20px; bottom: 16px; }
+  .dhero__facts {
+    margin: 14px 0 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .dhero__cast {
+    margin: 18px 20px 24px;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .hcast-row { justify-content: flex-start; }
+  .page-detail .container { padding-left: 20px; padding-right: 20px; }
 }

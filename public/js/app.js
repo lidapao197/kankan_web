@@ -83,7 +83,7 @@
 
   function syncAffix() {
     if (!nav) return;
-    // 详情页保留透明导航叠加在大海报上；其余页面顶部融入背景，下滑后才显示毛玻璃
+    // 详情页保留透明导航叠加在大海报上；其余页面顶部融入背景，下滑后切换白色背景
     if (document.body.classList.contains('page-detail')) {
       nav.classList.remove('affix');
       return;
