@@ -15,7 +15,6 @@
   const navMenu = document.getElementById('navMenu');
   const searchForm = document.querySelector('.nav-search');
   const searchInput = searchForm ? searchForm.querySelector('input[name="q"]') : null;
-  const backLink = document.getElementById('backLink');
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   if (!app) return;
@@ -44,11 +43,11 @@
 
   const TITLES = {
     home: 'kankan · 影视导航',
-    wall: '全球影剧 · kankan',
-    hua: '华语片库 · kankan',
-    favorites: '收藏 · kankan',
-    pan: '网盘搜索 · kankan',
-    notfound: '页面不存在 · kankan',
+    wall: 'kankan · 全球影剧',
+    hua: 'kankan · 华语片库',
+    favorites: 'kankan · 收藏',
+    pan: 'kankan · 网盘搜索',
+    notfound: 'kankan · 页面不存在',
   };
 
   let renderToken = 0;
@@ -83,11 +82,7 @@
 
   function syncAffix() {
     if (!nav) return;
-    // 详情页保留透明导航叠加在大海报上；其余页面顶部融入背景，下滑后切换白色背景
-    if (document.body.classList.contains('page-detail')) {
-      nav.classList.remove('affix');
-      return;
-    }
+    // 所有页面一致：顶部透明融入背景/海报，下滑超过 40px 切换白色导航条
     nav.classList.toggle('affix', window.scrollY > 40);
   }
 
@@ -104,7 +99,7 @@
     let title = TITLES[route.name] || 'kankan';
     if (route.name === 'search') {
       const q = new URLSearchParams(location.search).get('q') || '';
-      title = q ? `「${q}」搜索结果 · kankan` : '片库 · kankan';
+      title = q ? `kankan · 「${q}」搜索结果` : 'kankan · 片库';
     }
     document.title = title;
   }
@@ -261,16 +256,6 @@
     navToggle.addEventListener('click', () => navMenu.classList.toggle('open'));
     navMenu.addEventListener('click', (event) => {
       if (event.target.closest('a')) navMenu.classList.remove('open');
-    });
-  }
-
-  /* ---------- 详情页返回 ---------- */
-
-  if (backLink) {
-    backLink.addEventListener('click', (event) => {
-      event.preventDefault();
-      if (history.length > 1) history.back();
-      else navigate('/');
     });
   }
 
