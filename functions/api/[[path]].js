@@ -33,6 +33,14 @@ const HTTP_TIMEOUT_MS = 10_000;
 const HTTP_RETRIES = 1;
 const LIST_TTL_MS = 10 * 60 * 1000;
 
+/* 最新/即将榜单的地区过滤：日韩美 + 华语 + 英国，压掉印度/土耳其等高产地区小片霸屏 */
+const ORIGIN_FILTER = 'US|JP|KR|TW|HK|GB';
+/* 分类互斥：电影行排除动画/纪录片；剧集行排除动画/纪录片/新闻/真人秀/脱口秀；
+   动画行（剧集+电影合并）排除纪录片/新闻/真人秀/脱口秀 */
+const MOVIE_EXCLUDE = '16|99';
+const TV_EXCLUDE = '16|99|10763|10764|10767';
+const ANIME_EXCLUDE = '99|10763|10764|10767';
+
 const PAN = {
   baseUrl: 'https://so.252035.xyz',
   mipanOrigin: 'https://www.mipan.so',
@@ -527,8 +535,8 @@ async function releaseMixed(mode, limit = 20, page = 1) {
   // 即将上映：严格晚于今天，按热度倒序（未上映内容没有评分人数，无法用评分门槛过滤冷门）
   if (mode === 'upcoming') {
     const [movies, tvs] = await Promise.all([
-      call('/discover/movie', { include_adult: 'false', page, sort_by: 'popularity.desc', 'primary_release_date.gte': tomorrow }),
-      call('/discover/tv', { include_adult: 'false', page, sort_by: 'popularity.desc', 'first_air_date.gte': tomorrow }),
+      call('/discover/movie', { include_adult: 'false', page, sort_by: 'popularity.desc', 'primary_release_date.gte': tomorrow, with_origin_country: ORIGIN_FILTER, without_genres: MOVIE_EXCLUDE }),
+      call('/discover/tv', { include_adult: 'false', page, sort_by: 'popularity.desc', 'first_air_date.gte': tomorrow, with_origin_country: ORIGIN_FILTER, without_genres: TV_EXCLUDE }),
     ]);
     const list = [
       ...((movies.ok && movies.data.results) || []).map((x) => normalizeMovie(x, 'movie')),
@@ -591,6 +599,118 @@ async function releaseMixed(mode, limit = 20, page = 1) {
   list.sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')));
   const trimmed = typeof limit === 'number' ? list.slice(0, limit) : list;
   return { ok: true, data: { list: trimmed, total: list.length } };
+}
+
+/** 合并多行（如动画的剧集+电影），按 媒体类型:id 去重，按上映日期排序后截断 */
+function mergeRows(lists, limit, dir = 'desc') {
+  const seen = new Set();
+  const merged = [];
+  lists.forEach((list) => (Array.isArray(list) ? list : []).forEach((m) => {
+    const key = `${m.mediaType}:${m.id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    merged.push(m);
+  }));
+  merged.sort((a, b) => {
+    const da = String(a.releaseDate || '');
+    const db = String(b.releaseDate || '');
+    if (!da && !db) return 0;
+    if (!da) return 1; // 无日期沉底
+    if (!db) return -1;
+    return dir === 'asc' ? da.localeCompare(db) : db.localeCompare(da);
+  });
+  return merged.slice(0, limit);
+}
+
+/**
+ * 全球影剧·最新上映分行：电影 / 剧集 / 动画（剧集+电影）各一行。
+ * 每行规则同 latest 混合流：历史条目评分人数 ≥10 过滤占位；
+ * 今天刚上映的还没攒够评分，另外补一池（热度 ≥1 滤垃圾）。
+ */
+async function latestRows(limit = 18) {
+  const today = cstDate();
+
+  async function rowOf(endpoint, dateField, extra = {}) {
+    const [history, fresh] = await Promise.all([
+      call(`/discover/${endpoint}`, {
+        include_adult: 'false',
+        'vote_count.gte': 10,
+        sort_by: `${dateField}.desc`,
+        [`${dateField}.lte`]: today,
+        page: 1,
+        with_origin_country: ORIGIN_FILTER,
+        ...extra,
+      }),
+      call(`/discover/${endpoint}`, {
+        include_adult: 'false',
+        sort_by: 'popularity.desc',
+        [`${dateField}.gte`]: today,
+        [`${dateField}.lte`]: today,
+        page: 1,
+        with_origin_country: ORIGIN_FILTER,
+        ...extra,
+      }),
+    ]);
+
+    const seen = new Set();
+    const list = [];
+    const push = (items) => (Array.isArray(items) ? items : []).forEach((x) => {
+      const m = normalizeMovie(x, endpoint);
+      if (!m || seen.has(m.id)) return;
+      seen.add(m.id);
+      list.push(m);
+    });
+    push(((fresh.ok && fresh.data && fresh.data.results) || []).filter((x) => Number((x && x.popularity) || 0) >= 1));
+    push(history.ok && history.data && history.data.results);
+    list.sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')));
+    return list.slice(0, limit);
+  }
+
+  const [movie, tv, animeTv, animeMovie] = await Promise.all([
+    rowOf('movie', 'primary_release_date', { without_genres: MOVIE_EXCLUDE }),
+    rowOf('tv', 'first_air_date', { without_genres: TV_EXCLUDE }),
+    rowOf('tv', 'first_air_date', { with_genres: '16', without_genres: ANIME_EXCLUDE }),
+    rowOf('movie', 'primary_release_date', { with_genres: '16', without_genres: ANIME_EXCLUDE }),
+  ]);
+  return { ok: true, data: { movie, tv, anime: mergeRows([animeTv, animeMovie], limit) } };
+}
+
+/**
+ * 全球影剧·即将上映分行：电影 / 剧集 / 动画（剧集+电影）各一行。
+ * 严格晚于今天，热度倒序取候选，行内按上映日期从近到远排。
+ */
+async function upcomingRows(limit = 18) {
+  const tomorrow = cstDate(1);
+
+  async function rowOf(endpoint, dateField, extra = {}) {
+    const res = await call(`/discover/${endpoint}`, {
+      include_adult: 'false',
+      page: 1,
+      sort_by: 'popularity.desc',
+      [`${dateField}.gte`]: tomorrow,
+      with_origin_country: ORIGIN_FILTER,
+      ...extra,
+    });
+    const list = ((res.ok && res.data && res.data.results) || [])
+      .map((x) => normalizeMovie(x, endpoint));
+    list.sort((a, b) => {
+      const da = String(a.releaseDate || '');
+      const db = String(b.releaseDate || '');
+      if (!da && !db) return 0;
+      if (!da) return 1; // 无日期沉底
+      if (!db) return -1;
+      return da.localeCompare(db);
+    });
+    return list.slice(0, limit);
+  }
+
+  const [movie, tv, animeTv, animeMovie] = await Promise.all([
+    rowOf('movie', 'primary_release_date', { without_genres: MOVIE_EXCLUDE }),
+    rowOf('tv', 'first_air_date', { without_genres: TV_EXCLUDE }),
+    rowOf('tv', 'first_air_date', { with_genres: '16', without_genres: ANIME_EXCLUDE }),
+    rowOf('movie', 'primary_release_date', { with_genres: '16', without_genres: ANIME_EXCLUDE }),
+  ]);
+  return { ok: true, data: { movie, tv, anime: mergeRows([animeTv, animeMovie], limit, 'asc') } };
 }
 
 /* ---------------- 设置（仅当前 isolate 内存；持久化需另行接 KV） ---------------- */
@@ -855,6 +975,20 @@ const ROUTES = [
       const network = String(u.searchParams.get('network') || '2007').trim();
       const page = clampLimit(u.searchParams.get('page'), 1, 1, 500);
       return cacheWrap(`platform:${network}:p${page}`, LIST_TTL_MS, () => platformTv(network, page));
+    },
+  },
+  {
+    method: 'GET', name: 'latest/rows', pattern: /^\/api\/latest\/rows$/,
+    run: (u) => {
+      const limit = clampLimit(u.searchParams.get('limit'), 18, 1, 40);
+      return cacheWrap(`latestRows:${limit}`, LIST_TTL_MS, () => latestRows(limit));
+    },
+  },
+  {
+    method: 'GET', name: 'upcoming/rows', pattern: /^\/api\/upcoming\/rows$/,
+    run: (u) => {
+      const limit = clampLimit(u.searchParams.get('limit'), 18, 1, 40);
+      return cacheWrap(`upcomingRows:${limit}`, LIST_TTL_MS, () => upcomingRows(limit));
     },
   },
   {
